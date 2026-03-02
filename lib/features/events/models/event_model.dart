@@ -22,20 +22,70 @@ class EventModel {
     this.imagePath,
   });
 
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'date': date.toIso8601String(),
+      'importance': importance.name,
+      'image_path': imagePath,
+    };
+  }
+
+  factory EventModel.fromMap(Map<String, dynamic> map) {
+    final rawDate = map['date'];
+    final parsedDate = switch (rawDate) {
+      DateTime value => value,
+      String value => DateTime.parse(value),
+      _ => throw const FormatException('Invalid or missing date field'),
+    };
+
+    return EventModel(
+      id: _readRequiredString(map, 'id'),
+      name: _readRequiredString(map, 'name'),
+      date: parsedDate,
+      importance: _importanceFromName(_readRequiredString(map, 'importance')),
+      imagePath: map['image_path'] as String?,
+    );
+  }
+
   DateTime get nextOccurrence {
+    return _nextOccurrenceFrom(DateTime.now());
+  }
+
+  int get daysRemaining {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = _startOfDay(now);
+    return _nextOccurrenceFrom(now).difference(today).inDays;
+  }
+
+  static final Map<String, ImportanceLevel> _importanceByName = {
+    for (final level in ImportanceLevel.values) level.name: level,
+  };
+
+  static ImportanceLevel _importanceFromName(String name) {
+    return _importanceByName[name] ?? ImportanceLevel.medium;
+  }
+
+  static String _readRequiredString(Map<String, dynamic> map, String key) {
+    final value = map[key];
+    if (value is String && value.isNotEmpty) {
+      return value;
+    }
+    throw FormatException('Invalid or missing "$key" field');
+  }
+
+  DateTime _nextOccurrenceFrom(DateTime reference) {
+    final today = _startOfDay(reference);
     var next = DateTime(today.year, date.month, date.day);
-    if (next.isBefore(now)) {
+    if (next.isBefore(reference)) {
       next = DateTime(today.year + 1, date.month, date.day);
     }
     return next;
   }
 
-  int get daysRemaining {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return nextOccurrence.difference(today).inDays;
+  static DateTime _startOfDay(DateTime value) {
+    return DateTime(value.year, value.month, value.day);
   }
 }
 
